@@ -1,0 +1,27 @@
+FROM eclipse-temurin:17
+
+# Create writable /deployments directory and symlink for Quarkus
+RUN mkdir -p /deployments/tmp && \
+    chown -R 185:0 /deployments && \
+    chmod -R 775 /deployments
+
+# Symlink for Quarkus compatibility
+RUN ln -s /deployments/ /quarkus-app && chmod -R a+rw /quarkus-app
+
+# Copy the mutable-jar structure
+COPY --chown=185:0 target/quarkus-app/lib/ /deployments/lib/
+COPY --chown=185:0 target/quarkus-app/*.jar /deployments/
+COPY --chown=185:0 target/quarkus-app/app/ /deployments/app/
+COPY --chown=185:0 target/quarkus-app/quarkus/ /deployments/quarkus/
+
+# Copy the startup script
+COPY --chown=185:0 src/main/docker/start-with-rebuild.sh /deployments/
+RUN chmod +x /deployments/start-with-rebuild.sh
+
+# Switch to non-root user (this is where the issue occurs)
+USER 185
+
+WORKDIR /deployments
+EXPOSE 8080
+
+CMD ["./start-with-rebuild.sh"]
